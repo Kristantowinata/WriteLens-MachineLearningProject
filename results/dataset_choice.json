@@ -1,0 +1,52 @@
+{
+  "winner": "G",
+  "name": "DAIGT + MAGE",
+  "tolerance": 0.01,
+  "daigt_floor": 0.8850377190299287,
+  "results": {
+    "D": {
+      "train_texts": 32788,
+      "vocab": 30002,
+      "epochs_run": 5,
+      "train_min": 2.8358542720476785,
+      "daigt_val_auc": 0.8950377190299287,
+      "daigt_val_f1": 0.7684189161761721,
+      "mage_val_auc": 0.5325124,
+      "mage_val_f1": 0.3524945770065076,
+      "passes_essay_rule": true
+    },
+    "M": {
+      "train_texts": 32788,
+      "vocab": 30002,
+      "epochs_run": 4,
+      "train_min": 2.2518881797790526,
+      "daigt_val_auc": 0.5658634000391765,
+      "daigt_val_f1": 0.5603112840466926,
+      "mage_val_auc": 0.61146912,
+      "mage_val_f1": 0.6339227242960053,
+      "passes_essay_rule": false
+    },
+    "G": {
+      "train_texts": 65576,
+      "vocab": 30002,
+      "epochs_run": 10,
+      "train_min": 10.986979500452678,
+      "daigt_val_auc": 0.9363909947323241,
+      "daigt_val_f1": 0.8294695481335953,
+      "mage_val_auc": 0.63255536,
+      "mage_val_f1": 0.5984282907662083,
+      "passes_essay_rule": true
+    },
+    "Gc": {
+      "train_texts": 32788,
+      "vocab": 30002,
+      "epochs_run": 9,
+      "train_min": 5.3915670156478885,
+      "daigt_val_auc": 0.8763543608833924,
+      "daigt_val_f1": 0.7522139887945057,
+      "mage_val_auc": 0.61776232,
+      "mage_val_f1": 0.5959402527767139,
+      "passes_essay_rule": false
+    }
+  }
+}

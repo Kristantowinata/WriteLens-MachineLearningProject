@@ -31,3 +31,7 @@ WriteLens_Technical_Spec.md
 # Render config (not needed for Docker)
 render.yaml
 render-build.sh
+
+# Notebooks and experiment results are not needed in the app image
+*.ipynb
+results/
