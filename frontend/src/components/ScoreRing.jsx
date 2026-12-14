@@ -41,14 +41,9 @@ export default function ScoreRing({ value, size = 220 }) {
         </div>
         <div
           className="muted"
-          style={{
-            fontSize: 11,
-            marginTop: 6,
-            letterSpacing: '.08em',
-            textTransform: 'uppercase',
-          }}
+          style={{ fontSize: 13, marginTop: 6 }}
         >
-          AI Probability
+          AI probability
         </div>
       </div>
     </div>

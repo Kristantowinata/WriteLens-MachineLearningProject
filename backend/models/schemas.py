@@ -1,10 +1,11 @@
-from typing import List, Literal
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 
 class AnalyzeRequest(BaseModel):
     text: str = Field(..., min_length=1, description="Text to analyze (min ~20 words)")
+    model: Literal["bert", "lstm", "rnn"] = "bert"
 
 
 class FeatureRange(BaseModel):
@@ -40,3 +41,19 @@ class AnalyzeResponse(BaseModel):
     char_count: int
     features: List[FeatureResult]
     insights: List[InsightResult]
+    model: str
+    model_scores: Dict[str, int]
+    typo_rate: float
+    warnings: List[str]
+
+
+class FeedbackRequest(BaseModel):
+    text: str = Field(..., min_length=1)
+    truth: Literal["human", "ai"]
+    model: Literal["bert", "lstm", "rnn"] = "bert"
+    tester: Optional[str] = ""
+
+
+class FeedbackResponse(BaseModel):
+    saved: bool
+    total: int

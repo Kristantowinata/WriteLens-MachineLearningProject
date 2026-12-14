@@ -1,34 +1,22 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import mammoth from 'mammoth';
 import { IcoText, IcoUpload, IcoLens, IcoWarn, IcoCheck, IcoInfo } from '../components/icons.jsx';
 import { Stat } from '../components/shared.jsx';
 import ScoreRing from '../components/ScoreRing.jsx';
 import FeatureRow from '../components/FeatureRow.jsx';
 import RadarChart from '../components/RadarChart.jsx';
-import { analyzeText as analyzeTextAPI } from '../services/api.js';
-import {
-  analyzeTextLocal,
-  generateInsightsLocal,
-} from '../utils/analyzeLocal.js';
+import { analyzeText as analyzeTextAPI, saveFeedback } from '../services/api.js';
+import { generateInsightsLocal } from '../utils/analyzeLocal.js';
+import { SAMPLES } from '../samples.js';
 
-const SAMPLE_TEXT = `The development of artificial intelligence has fundamentally changed how we approach problem solving in modern society. Many people believe AI will replace jobs. Others think it will create new opportunities. The reality is more complex.
+const MODEL_OPTIONS = [
+  { key: 'bert', label: 'BERT', note: 'pretrained transformer' },
+  { key: 'lstm', label: 'LSTM', note: 'trained from scratch' },
+  { key: 'rnn', label: 'RNN', note: 'trained from scratch' },
+];
 
-When students write essays, they often follow a structure they learned in school. This structure tends to be predictable. It uses certain patterns that AI models also learned. As a result, well-structured student writing can look similar to AI-generated text in some statistical measures.
-
-This is especially true for non-native English writers. Their vocabulary may be more limited. Their sentence structures may be more uniform. These traits do not mean the writing is artificial. They reflect the writer's level of language acquisition, not the source of the text.`;
 
 function LoadingResults() {
-  const steps = [
-    'Tokenizing text...',
-    'Computing lexical features...',
-    'Extracting sentence statistics...',
-    'Scoring against human/AI distributions...',
-  ];
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setI(x => Math.min(x + 1, steps.length - 1)), 350);
-    return () => clearInterval(t);
-  }, []);
   return (
     <div className="card card-pad" style={{ padding: 48, textAlign: 'center' }}>
       <div
@@ -36,43 +24,118 @@ function LoadingResults() {
           width: 56,
           height: 56,
           borderRadius: 14,
-          background: 'rgba(78,205,196,.08)',
-          border: '1px solid rgba(78,205,196,.25)',
+          background: 'var(--accent)',
           margin: '0 auto 22px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: 'var(--accent)',
+          color: '#06201E',
           animation: 'spin 2s linear infinite',
         }}
       >
         <IcoLens size={24} />
       </div>
       <h3 className="display" style={{ fontSize: 22, fontWeight: 600, margin: '0 0 10px' }}>
-        Analyzing your writing
+        Scoring the text
       </h3>
-      <p className="mono" style={{ fontSize: 13, color: 'var(--text-2)', margin: 0 }}>
-        {steps[i]}
+      <p className="muted" style={{ fontSize: 14, margin: 0 }}>
+        The RNN, LSTM and BERT are reading the text.
       </p>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 4, marginTop: 22 }}>
-        {steps.map((_, k) => (
-          <div
-            key={k}
-            style={{
-              width: 28,
-              height: 3,
-              borderRadius: 2,
-              background: k <= i ? 'var(--accent)' : 'var(--border-2)',
-              transition: 'background .2s',
-            }}
-          />
-        ))}
+    </div>
+  );
+}
+
+function ModelScores({ scores, active }) {
+  const order = ['bert', 'lstm', 'rnn', 'gb'].filter(k => scores && k in scores);
+  return (
+    <div className="card card-pad" style={{ padding: 32 }}>
+      <h3 className="display" style={{ fontSize: 22, fontWeight: 600, margin: '0 0 6px' }}>
+        Model comparison
+      </h3>
+      <p className="muted" style={{ fontSize: 14, margin: '0 0 22px', maxWidth: 560 }}>
+        The same text scored by every model. BERT was the most accurate on unseen essay topics
+        (test F1 0.937), followed by the LSTM (0.891) and the RNN (0.864).
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {order.map(k => {
+          const v = scores[k];
+          const color = v < 35 ? 'var(--human)' : v < 65 ? 'var(--ambig)' : 'var(--ai)';
+          return (
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 52px', gap: 14, alignItems: 'center' }}>
+              <span className="mono" style={{ fontSize: 13, color: k === active ? 'var(--text)' : 'var(--text-2)', fontWeight: k === active ? 600 : 400 }}>
+                {k.toUpperCase()}
+              </span>
+              <div style={{ height: 10, borderRadius: 5, background: 'var(--border-2)', overflow: 'hidden' }}>
+                <div style={{ width: `${v}%`, height: '100%', background: color, opacity: k === active ? 1 : 0.6, transition: 'width .4s' }} />
+              </div>
+              <span className="mono" style={{ fontSize: 13, textAlign: 'right' }}>{v}%</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function Results({ result }) {
+function FeedbackBox({ text, model }) {
+  const [truth, setTruth] = useState('');
+  const [tester, setTester] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const onSave = async () => {
+    if (!truth) {
+      setMsg('Choose who really wrote the text first.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await saveFeedback(text, truth, model, tester);
+      setMsg(`Saved. ${res.total} test results so far.`);
+    } catch (err) {
+      setMsg(`Not saved, ${err.message}.`);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="card card-pad" style={{ padding: 32 }}>
+      <h3 className="display" style={{ fontSize: 22, fontWeight: 600, margin: '0 0 6px' }}>
+        User testing
+      </h3>
+      <p className="muted" style={{ fontSize: 14, margin: '0 0 18px', maxWidth: 560 }}>
+        If you know who really wrote this text, save it as a test result. The scores of all three
+        models are stored with it so the results can be analysed later.
+      </p>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="tabs">
+          {[['human', 'Human wrote it'], ['ai', 'AI wrote it']].map(([k, label]) => (
+            <div key={k} className={`tab ${truth === k ? 'active' : ''}`} onClick={() => setTruth(k)}>
+              {label}
+            </div>
+          ))}
+        </div>
+        <input
+          className="ta"
+          style={{ minHeight: 0, height: 40, width: 220, padding: '8px 12px', resize: 'none' }}
+          placeholder="Tester name (optional)"
+          value={tester}
+          onChange={e => setTester(e.target.value)}
+        />
+        <button className="btn btn-primary" onClick={onSave} disabled={busy} style={{ opacity: busy ? 0.55 : 1 }}>
+          Save result
+        </button>
+      </div>
+      {msg && (
+        <p className="mono" style={{ fontSize: 12, color: 'var(--text-2)', margin: '14px 0 0' }}>
+          {msg}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Results({ result, text }) {
   const { aiProb, features, wordCount, sentenceCount, insights } = result;
   const zone = result.zone || (aiProb < 35 ? 'human' : aiProb < 65 ? 'ambiguous' : 'ai');
   const zoneText =
@@ -87,14 +150,19 @@ function Results({ result }) {
     (zone === 'human'
       ? 'Most features sit inside typical human ranges.'
       : zone === 'ambiguous'
-      ? 'Some features resemble AI patterns - common for non-native or formal writing.'
+      ? 'The model is not sure about this text.'
       : 'Several features overlap with patterns AI models tend to produce.');
   const tagClass =
     zone === 'human' ? 'tag-human' : zone === 'ai' ? 'tag-ai' : 'tag-ambig';
 
   // Use backend insights if available, otherwise generate locally
-  const displayInsights =
+  const styleInsights =
     insights && insights.length > 0 ? insights : generateInsightsLocal(result);
+  const displayInsights = [
+    ...(result.warnings || []).map(w => ({ kind: 'warn', text: w })),
+    ...styleInsights,
+  ];
+  const modelName = (result.model || '').toUpperCase();
 
   return (
     <div className="page-enter" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -116,10 +184,7 @@ function Results({ result }) {
             className="display"
             style={{ fontSize: 32, fontWeight: 600, margin: '16px 0 10px', lineHeight: 1.15 }}
           >
-            {zone === 'human' && 'Your writing reads as human.'}
-            {(zone === 'ambiguous' || zone === 'ambig') &&
-              'Your writing sits in the ambiguous zone.'}
-            {zone === 'ai' && 'Your writing overlaps AI patterns.'}
+            {aiProb}% detected as AI
           </h2>
           <p
             className="muted"
@@ -128,9 +193,12 @@ function Results({ result }) {
             {zoneDesc}
           </p>
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+            <Stat label="Model" value={modelName} />
             <Stat label="Words" value={wordCount} />
             <Stat label="Sentences" value={sentenceCount} />
-            <Stat label="Features analyzed" value={features.length} />
+            {result.typoRate !== undefined && (
+              <Stat label="Misspelled" value={`${(result.typoRate * 100).toFixed(1)}%`} />
+            )}
           </div>
           <div className="insight" style={{ marginTop: 22, background: 'rgba(255,255,255,.02)' }}>
             <div
@@ -154,7 +222,7 @@ function Results({ result }) {
       {displayInsights.length > 0 && (
         <div>
           <h3 className="display" style={{ fontSize: 20, fontWeight: 600, margin: '0 0 14px' }}>
-            Key insights
+            Notes
           </h3>
           <div className="grid-3">
             {displayInsights.map((ins, i) => {
@@ -191,6 +259,8 @@ function Results({ result }) {
         </div>
       )}
 
+      {result.modelScores && <ModelScores scores={result.modelScores} active={result.model} />}
+
       {/* Feature breakdown */}
       <div className="card card-pad" style={{ padding: 32 }}>
         <div
@@ -205,16 +275,18 @@ function Results({ result }) {
         >
         <div>
             <h3 className="display" style={{ fontSize: 22, fontWeight: 600, margin: '0 0 6px' }}>
-              What our model sees in your writing
+              Writing style features
             </h3>
-            <p className="muted" style={{ fontSize: 14, margin: 0 }}>
-              Each feature shows where your writing falls on the human ↔ AI spectrum.
+            <p className="muted" style={{ fontSize: 14, margin: 0, maxWidth: 560 }}>
+              Each feature shows where your writing falls on the human ↔ AI spectrum. The deep
+              learning models read the raw text and do not use these features, they are shown to
+              help explain the style of the text.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingTop: 6 }}>
-            <span style={{ color: 'var(--human)', fontSize: 12 }}>🟢 Human</span>
-            <span style={{ color: 'var(--text-3)', fontSize: 12 }}>←→</span>
-            <span style={{ color: 'var(--ai)', fontSize: 12 }}>🔴 AI</span>
+            <span style={{ color: 'var(--human)', fontSize: 12 }}>Human</span>
+            <span style={{ color: 'var(--text-3)', fontSize: 12 }}>to</span>
+            <span style={{ color: 'var(--ai)', fontSize: 12 }}>AI</span>
           </div>
         </div>
         <div style={{ marginTop: 8 }}>
@@ -238,7 +310,7 @@ function Results({ result }) {
         >
           <div>
             <h3 className="display" style={{ fontSize: 22, fontWeight: 600, margin: '0 0 6px' }}>
-              Stylometric fingerprint
+              Style profile
             </h3>
             <p className="muted" style={{ fontSize: 14, margin: 0, maxWidth: 460 }}>
               Your text plotted against the average human and AI profiles across all measured
@@ -273,13 +345,18 @@ function Results({ result }) {
           <RadarChart features={features} size={400} />
         </div>
       </div>
+
+      {result.model !== 'gb' && <FeedbackBox text={text} model={result.model} />}
     </div>
   );
 }
 
-export default function AnalyzerPage() {
+export function Analyzer() {
   const [tab, setTab] = useState('paste');
+  const [model, setModel] = useState('bert');
   const [text, setText] = useState('');
+  // One shuffled queue per sample kind, so every essay shows once before any repeats.
+  const sampleQueue = useRef({ ai: [], human: [] });
   const [fileName, setFileName] = useState('');
   const [drag, setDrag] = useState(false);
   const [state, setState] = useState('idle');
@@ -296,27 +373,32 @@ export default function AnalyzerPage() {
     setError(null);
 
     try {
-      // Try backend API first
-      const data = await analyzeTextAPI(text);
+      const data = await analyzeTextAPI(text, model);
       setResult(data);
       setState('done');
     } catch (err) {
-      // Fallback to local analysis
-      console.warn('Backend unreachable, using local analysis:', err.message);
-      const localResult = analyzeTextLocal(text);
-      if (localResult) {
-        localResult.insights = generateInsightsLocal(localResult);
-        setResult(localResult);
-        setState('done');
-      } else {
-        setError('Analysis failed. Please try again.');
-        setState('idle');
-      }
+      setError(`Analysis failed, ${err.message}. Make sure the backend server is running.`);
+      setState('idle');
     }
   };
 
-  const onSample = () => {
-    setText(SAMPLE_TEXT);
+  const onSample = (kind) => {
+    let queue = sampleQueue.current[kind];
+    if (queue.length === 0) {
+      queue = SAMPLES[kind].map((_, i) => i);
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+      // Do not start a new round with the essay that is already in the box.
+      if (SAMPLES[kind][queue[queue.length - 1]] === text) queue.unshift(queue.pop());
+      sampleQueue.current[kind] = queue;
+    }
+    setText(SAMPLES[kind][queue.pop()]);
+    setFileName('');
+    setResult(null);
+    setState('idle');
+    setError(null);
     setTab('paste');
   };
 
@@ -342,33 +424,7 @@ export default function AnalyzerPage() {
   };
 
   return (
-    <div className="page-enter">
-      <section className="container" style={{ paddingTop: 56, paddingBottom: 24 }}>
-        <div style={{ maxWidth: 760 }}>
-          <div
-            className="mono"
-            style={{
-              fontSize: 11,
-              color: 'var(--accent)',
-              letterSpacing: '.14em',
-              textTransform: 'uppercase',
-              marginBottom: 12,
-            }}
-          >
-            - Analyzer
-          </div>
-          <h1 className="display" style={{ fontSize: 44, fontWeight: 600, margin: '0 0 14px' }}>
-            Analyze your writing
-          </h1>
-          <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, margin: 0 }}>
-            Paste an essay or upload a document. We'll surface the stylometric features that
-            AI detectors pay attention to - and show you where your writing falls relative to
-            typical human and AI ranges.
-          </p>
-        </div>
-      </section>
-
-      <section className="container" style={{ paddingBottom: 48 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, textAlign: 'left' }}>
         <div className="card card-pad" style={{ padding: 28 }}>
           <div
             style={{
@@ -394,13 +450,17 @@ export default function AnalyzerPage() {
                 <IcoUpload size={14} /> Upload File
               </div>
             </div>
-            <button
-              className="link"
-              onClick={onSample}
-              style={{ background: 'none', border: 0, fontSize: 13, fontFamily: 'inherit', padding: 0 }}
-            >
-              ✨ Try with sample text
-            </button>
+            <div className="tabs">
+              {[['ai', 'Sample AI Text'], ['human', 'Sample Human Text']].map(([k, label]) => (
+                <div
+                  key={k}
+                  className={`tab ${SAMPLES[k].includes(text) ? 'active' : ''}`}
+                  onClick={() => onSample(k)}
+                >
+                  {label}
+                </div>
+              ))}
+            </div>
           </div>
 
           {tab === 'paste' ? (
@@ -425,15 +485,13 @@ export default function AnalyzerPage() {
                   <span style={{ color: wordCount >= 20 ? 'var(--text-2)' : 'var(--ambig)' }}>
                     {wordCount}
                   </span>{' '}
-                  words - {text.length} chars
+                  words, {text.length} chars
                   {!canAnalyze && wordCount > 0 && (
                     <span style={{ marginLeft: 10, color: 'var(--ambig)' }}>
-                      - min 20 words
+                      (minimum 20 words)
                     </span>
                   )}
-                </span>
-                <span>We don't store any text. Analysis runs in your browser.</span>
-              </div>
+                </span>              </div>
             </div>
           ) : (
             <div
@@ -478,7 +536,7 @@ export default function AnalyzerPage() {
                     {fileName}
                   </div>
                   <div className="mono" style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                    {wordCount} words detected - click to replace
+                    {wordCount} words detected, click to replace
                   </div>
                 </div>
               ) : (
@@ -489,7 +547,7 @@ export default function AnalyzerPage() {
                     Drop your file here, or click to browse
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
-                    Supports .txt, .docx, .md - up to 10MB
+                    Supports .txt, .docx and .md
                   </div>
                 </div>
               )}
@@ -510,8 +568,21 @@ export default function AnalyzerPage() {
               justifyContent: 'flex-end',
               gap: 12,
               alignItems: 'center',
+              flexWrap: 'wrap',
             }}
           >
+            <div className="tabs tabs-model" style={{ marginRight: 'auto' }} title="Model used for the main score">
+              {MODEL_OPTIONS.map(m => (
+                <div
+                  key={m.key}
+                  className={`tab ${model === m.key ? 'active' : ''}`}
+                  onClick={() => setModel(m.key)}
+                  title={m.note}
+                >
+                  {m.label}
+                </div>
+              ))}
+            </div>
             {text && (
               <button
                 className="btn btn-ghost"
@@ -548,19 +619,33 @@ export default function AnalyzerPage() {
             </button>
           </div>
         </div>
+
+      {state === 'loading' && <LoadingResults />}
+
+      {state === 'done' && result && <Results result={result} text={text} />}
+    </div>
+  );
+}
+
+export default function AnalyzerPage() {
+  return (
+    <div className="page-enter">
+      <section className="container" style={{ paddingTop: 56, paddingBottom: 24 }}>
+        <div style={{ maxWidth: 760 }}>
+          <h1 className="display" style={{ fontSize: 44, fontWeight: 600, margin: '0 0 14px' }}>
+            Analyze your writing
+          </h1>
+          <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, margin: 0 }}>
+            Paste an essay or upload a document. A deep learning model scores how close it is
+            to the human and AI essays it was trained on, and the writing style features show
+            where your text falls relative to typical human and AI ranges.
+          </p>
+        </div>
       </section>
 
-      {state === 'loading' && (
-        <section className="container" style={{ paddingBottom: 96 }}>
-          <LoadingResults />
-        </section>
-      )}
-
-      {state === 'done' && result && (
-        <section className="container" style={{ paddingBottom: 96 }}>
-          <Results result={result} />
-        </section>
-      )}
+      <section className="container" style={{ paddingBottom: 96 }}>
+        <Analyzer />
+      </section>
     </div>
   );
 }

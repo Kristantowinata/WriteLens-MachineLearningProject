@@ -13,6 +13,30 @@ WriteLens is a self-assessment tool that analyzes your writing style using stylo
 
 ---
 
+## Deep Learning Version (Final Project, Deep Learning)
+
+The analyzer now scores text with three deep learning models instead of the Gradient Boosting model. A plain RNN and an LSTM were trained from scratch, and BERT (`bert-base-uncased`) was fine-tuned, all on DAIGT v2 split by essay prompt. The training notebooks are in the Final Project folder (`00_data_collection.ipynb` to `04_analysis.ipynb`).
+
+| Model | Test F1 | Test AUC |
+|---|---|---|
+| RNN | 0.864 | 0.951 |
+| LSTM | 0.891 | 0.993 |
+| BERT | 0.937 | 0.999 |
+
+The backend loads the checkpoints from `C:/dl_checkpoints` (`rnn.pt`, `lstm.pt` and the `bert` folder). Set the `DL_CKPT_DIR` environment variable to use another folder. The vocabulary of the RNN and LSTM is in `backend/ml/vocab.json`. If the checkpoints are missing, the backend falls back to the older stylometric model.
+
+Run it from the conda env that already has PyTorch with CUDA:
+
+```bash
+pip install fastapi "uvicorn[standard]" transformers pyspellchecker joblib
+cd backend
+python -m uvicorn main:app --port 8000
+```
+
+Then open http://localhost:8000. User testing results saved from the Analyzer page go to `backend/logs/user_tests.csv`.
+
+---
+
 ## Quick Start (Local)
 
 ### Prerequisites

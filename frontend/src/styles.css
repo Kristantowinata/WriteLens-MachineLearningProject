@@ -14,7 +14,7 @@
   --human: #5EE0A0;
   --ambig: #F0C05A;
   --ai: #F47C7C;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --mono: 'Inter', system-ui, sans-serif; /* plain font for numbers and labels, tabular digits via .mono */
   --display: 'Outfit', system-ui, sans-serif;
   --body: 'Inter', system-ui, sans-serif;
 }
@@ -69,9 +69,8 @@ button { font-family: inherit; }
 }
 .nav-link:hover { color: var(--text); background: rgba(255, 255, 255, .03); }
 .nav-link.active {
-  color: var(--text);
-  background: rgba(78, 205, 196, .08);
-  box-shadow: inset 0 0 0 1px rgba(78, 205, 196, .18);
+  color: #06201E; font-weight: 600;
+  background: var(--accent);
 }
 
 .btn {
@@ -147,6 +146,16 @@ button { font-family: inherit; }
 .tab.active {
   background: var(--surface-2); color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border-2);
+}
+.tabs-model .tab {
+  font-weight: 500;
+  transition: color .2s, background .2s, box-shadow .2s;
+}
+.tabs-model .tab.active {
+  background: var(--accent);
+  color: #06201E;
+  font-weight: 700;
+  box-shadow: none;
 }
 
 .ta {
@@ -278,6 +287,26 @@ button { font-family: inherit; }
   border-bottom: 1px solid rgba(78, 205, 196, .3);
 }
 .link:hover { border-bottom-color: var(--accent); }
+
+.explainer {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 44px; align-items: center;
+}
+@media (max-width: 900px) {
+  .explainer { grid-template-columns: 1fr; gap: 28px; }
+}
+.about-cols {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--border-2);
+}
+.about-cols > div { padding: 28px 40px 8px 0; }
+.about-cols > div + div { padding: 28px 0 8px 40px; border-left: 1px solid var(--border-2); }
+@media (max-width: 720px) {
+  .about-cols { grid-template-columns: 1fr; }
+  .about-cols > div + div { padding: 28px 0 8px; border-left: 0; border-top: 1px solid var(--border-2); }
+  .method-row { grid-template-columns: 40px minmax(0, 1fr) !important; row-gap: 10px !important; }
+  .method-row > p { grid-column: 2; }
+}
 
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner {

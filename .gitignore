@@ -31,3 +31,10 @@ Thumbs.db
 
 # Data
 data/
+!frontend/src/data/
+
+# User testing logs
+backend/logs/
+
+# Local notes
+CLAUDE.md

@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from config import CORS_ORIGINS, FRONTEND_BUILD_DIR
 from routers import analyze
+from services import dl_predictor
 
 app = FastAPI(
     title="WriteLens API",
@@ -35,7 +36,7 @@ async def log_latency(request: Request, call_next):
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "service": "writelens-api"}
+    return {"status": "ok", "service": "writelens-api", "dl_models": dl_predictor.models_available()}
 
 
 app.include_router(analyze.router, prefix="/api")

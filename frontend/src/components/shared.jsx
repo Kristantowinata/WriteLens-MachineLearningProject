@@ -3,18 +3,20 @@ import React from 'react';
 export function SectionEyebrow({ eyebrow, title, sub }) {
   return (
     <div>
-      <div
-        className="mono"
-        style={{
-          fontSize: 11,
-          color: 'var(--accent)',
-          letterSpacing: '.14em',
-          textTransform: 'uppercase',
-          marginBottom: 14,
-        }}
-      >
-        - {eyebrow}
-      </div>
+      {eyebrow && (
+        <div
+          className="mono"
+          style={{
+            fontSize: 11,
+            color: 'var(--accent)',
+            letterSpacing: '.14em',
+            textTransform: 'uppercase',
+            marginBottom: 14,
+          }}
+        >
+          {eyebrow}
+        </div>
+      )}
       <h2
         className="display"
         style={{ fontSize: 36, fontWeight: 600, margin: '0 0 12px', maxWidth: 640 }}

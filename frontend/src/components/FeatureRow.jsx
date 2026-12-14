@@ -39,9 +39,9 @@ function computePosition(value, humanRange, aiRange, status) {
 }
 
 const VERDICTS = {
-  human: '✓ Looks natural',
-  ambig: '~ In between',
-  ai: '⚠ Leans toward AI',
+  human: 'In human range',
+  ambig: 'Unclear',
+  ai: 'In AI range',
 };
 
 export default function FeatureRow({ f }) {
